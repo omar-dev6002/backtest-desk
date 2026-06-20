@@ -709,10 +709,27 @@ document.getElementById('csvFile').addEventListener('change', (e) => {
     try {
       uploadedData = parseCSV(ev.target.result);
       errEl.style.display = 'none';
+      /* Pendo Track: CSV data imported successfully */
+      if (typeof pendo !== 'undefined') {
+        pendo.track('csv_data_imported', {
+          fileName: file.name,
+          fileSize: file.size,
+          rowCount: uploadedData.prices.length,
+          dateRangeParseable: uploadedData.dates.length > 1 && !(uploadedData.dates[0].getFullYear() === 2000 && uploadedData.dates[0].getMonth() === 0 && uploadedData.dates[0].getDate() === 1)
+        });
+      }
     } catch (err) {
       uploadedData = null;
       errEl.textContent = err.message;
       errEl.style.display = 'block';
+      /* Pendo Track: CSV import failed */
+      if (typeof pendo !== 'undefined') {
+        pendo.track('csv_import_failed', {
+          fileName: file.name,
+          fileSize: file.size,
+          errorMessage: (err.message || '').substring(0, 100)
+        });
+      }
     }
   };
   reader.readAsText(file);
@@ -752,6 +769,41 @@ function execute(){
   renderPriceChart(dates, prices, bt.smaShort, bt.smaLong, bt.buyMarkers, bt.sellMarkers, shortW, longW);
   renderEquityChart(dates, bt.equity, hold);
   renderMetrics(initialCapital, bt.equity, hold, bt.trades);
+
+  /* Pendo Track: backtest executed */
+  if (typeof pendo !== 'undefined') {
+    var finalEq = bt.equity[bt.equity.length - 1];
+    var finalHold = hold[hold.length - 1];
+    var stratRetPct = (finalEq / initialCapital - 1) * 100;
+    var holdRetPct = (finalHold / initialCapital - 1) * 100;
+    var outperfPct = stratRetPct - holdRetPct;
+    var mdd = maxDrawdownPct(bt.equity);
+    var sr = sharpeRatio(bt.equity);
+    var wins = bt.trades.filter(function(t) { return t.pnlPct > 0; }).length;
+    var wr = bt.trades.length ? (wins / bt.trades.length * 100) : null;
+    var src = document.querySelector('input[name=source]:checked').value;
+    var trackProps = {
+      dataSource: src,
+      shortSMA: shortW,
+      longSMA: longW,
+      initialCapital: initialCapital,
+      tradingDays: prices.length,
+      strategyReturnPct: parseFloat(stratRetPct.toFixed(2)),
+      buyHoldReturnPct: parseFloat(holdRetPct.toFixed(2)),
+      outperformancePct: parseFloat(outperfPct.toFixed(2)),
+      maxDrawdownPct: parseFloat(mdd.toFixed(2)),
+      sharpeRatio: parseFloat(sr.toFixed(2)),
+      tradesCompleted: bt.trades.length,
+      winRate: wr !== null ? parseFloat(wr.toFixed(2)) : null,
+      beatsHold: outperfPct > 0,
+      startPrice: prices[0]
+    };
+    if (src === 'synthetic') {
+      trackProps.dailyDriftPct = parseFloat(document.getElementById('driftPct').value) || 0;
+      trackProps.dailyVolatilityPct = parseFloat(document.getElementById('volPct').value) || 1.5;
+    }
+    pendo.track('backtest_executed', trackProps);
+  }
 
   ['priceWrap', 'equityWrap'].forEach(id => {
     const el = document.getElementById(id);
