@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backtest Desk — SMA Crossover Strategy Tester</title>
+<meta name="description" content="Backtest a moving-average crossover strategy against real or synthetic price data, right in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+  :root{
+    --paper:#F6F1E6;
+    --paper-deep:#EFE8D8;
+    --ink:#1C2230;
+    --ink-soft:#4A5063;
+    --grid:#D9CFB8;
+    --gain:#1F6F4A;
+    --gain-soft:#E3EEE6;
+    --loss:#B23A2E;
+    --loss-soft:#F3E3DF;
+    --accent:#C97A2B;
+    --muted:#8A8270;
+    --rule:#C9BFA8;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent);}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  button:focus-visible, input:focus-visible, select:focus-visible{
+    outline:2px solid var(--accent);
+    outline-offset:2px;
+  }
+  .page{max-width:1180px;margin:0 auto;padding:28px 20px 60px;}
+
+  /* ---------- masthead ---------- */
+  .masthead{
+    border-bottom:2px solid var(--ink);
+    padding-bottom:18px;
+    margin-bottom:28px;
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:16px;
+    flex-wrap:wrap;
+  }
+  .masthead .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin:0 0 6px;
+  }
+  .masthead h1{
+    font-family:'Spectral',serif;
+    font-weight:700;
+    font-size:clamp(28px,4vw,40px);
+    margin:0;
+    letter-spacing:-0.01em;
+  }
+  .masthead .ticker{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    color:var(--ink-soft);
+    text-align:right;
+    max-width:280px;
+  }
+
+  .intro{
+    font-size:14.5px;
+    color:var(--ink-soft);
+    max-width:760px;
+    margin:0 0 30px;
+  }
+  .intro strong{color:var(--ink);}
+
+  /* ---------- layout ---------- */
+  .layout{display:grid;grid-template-columns:300px 1fr;gap:26px;align-items:start;}
+  @media (max-width:900px){.layout{grid-template-columns:1fr;}}
+
+  /* ---------- ledger panel (controls) ---------- */
+  .ledger-panel{
+    background:var(--paper-deep);
+    border:1px solid var(--rule);
+    border-radius:3px;
+    padding:20px;
+    position:sticky;
+    top:20px;
+    box-shadow:3px 3px 0 rgba(28,34,48,0.06), 6px 6px 0 rgba(28,34,48,0.04);
+  }
+  @media (max-width:900px){.ledger-panel{position:static;}}
+  .panel-title{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--muted);
+    border-bottom:1px solid var(--rule);
+    padding-bottom:8px;
+    margin:0 0 14px;
+  }
+  fieldset{border:none;padding:0;margin:0 0 18px;}
+  legend{
+    font-family:'Spectral',serif;
+    font-weight:600;
+    font-size:15px;
+    margin-bottom:10px;
+    padding:0;
+  }
+  .source-toggle{display:flex;gap:0;margin-bottom:14px;border:1px solid var(--ink);border-radius:2px;overflow:hidden;}
+  .source-toggle label{
+    flex:1;
+    text-align:center;
+    font-size:12px;
+    font-family:'IBM Plex Mono',monospace;
+    padding:8px 4px;
+    cursor:pointer;
+    background:var(--paper);
+    color:var(--ink-soft);
+    transition:background .15s ease, color .15s ease;
+  }
+  .source-toggle label:hover{color:var(--ink);}
+  .source-toggle label.active{background:var(--ink);color:var(--paper);}
+  .source-toggle input{display:none;}
+
+  .field{margin-bottom:12px;}
+  .field label{
+    display:block;
+    font-size:12px;
+    color:var(--ink-soft);
+    margin-bottom:4px;
+  }
+  .field .hint{font-size:11px;color:var(--muted);margin-top:3px;}
+  input[type=number], input[type=text]{
+    width:100%;
+    padding:7px 8px;
+    border:1px solid var(--ink);
+    border-radius:2px;
+    background:var(--paper);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:13px;
+    color:var(--ink);
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  input[type=number]:hover, input[type=text]:hover{border-color:var(--accent);}
+  input[type=number]:focus, input[type=text]:focus{
+    border-color:var(--accent);
+    box-shadow:0 0 0 3px rgba(201,122,43,0.15);
+    outline:none;
+  }
+  input[type=file]{
+    width:100%;
+    font-size:12px;
+    font-family:'Inter',sans-serif;
+  }
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+
+  .run-btn{
+    width:100%;
+    background:var(--ink);
+    color:var(--paper);
+    border:none;
+    border-radius:2px;
+    padding:13px 10px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:13px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    cursor:pointer;
+    margin-top:6px;
+    transition:background .15s ease, transform .08s ease;
+  }
+  .run-btn:hover{background:var(--accent);}
+  .run-btn:active{transform:translateY(1px);}
+  .run-note{font-size:11px;color:var(--muted);margin-top:8px;text-align:center;}
+  .csv-error{font-size:11.5px;color:var(--loss);margin-top:6px;display:none;}
+
+  /* ---------- main desk ---------- */
+  .desk{display:flex;flex-direction:column;gap:22px;}
+  .chart-card{
+    border:1px solid var(--ink);
+    border-radius:3px;
+    background-color:var(--paper);
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size:22px 22px;
+    padding:16px 16px 6px;
+    position:relative;
+    box-shadow:3px 3px 0 rgba(28,34,48,0.06), 6px 6px 0 rgba(28,34,48,0.04);
+    transition:box-shadow .2s ease;
+  }
+  .chart-card:hover{box-shadow:4px 4px 0 rgba(28,34,48,0.08), 8px 8px 0 rgba(28,34,48,0.05);}
+  .chart-card .card-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    margin-bottom:6px;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  .chart-card h2{
+    font-family:'Spectral',serif;
+    font-size:16px;
+    font-weight:600;
+    margin:0;
+  }
+  .legend{display:flex;gap:13px;align-items:center;flex-wrap:wrap;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft);}
+  .legend-item{display:flex;align-items:center;gap:5px;white-space:nowrap;}
+  .swatch{width:12px;height:3px;border-radius:1px;display:inline-block;}
+  .swatch.dashed{background-image:linear-gradient(90deg,currentColor 0,currentColor 5px,transparent 5px,transparent 8px);background-size:8px 3px;background-color:transparent;}
+  .tri{width:0;height:0;display:inline-block;}
+  .tri.up{border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid var(--gain);}
+  .tri.down{border-left:5px solid transparent;border-right:5px solid transparent;border-top:8px solid var(--loss);}
+  .chart-wrap{height:300px;position:relative;}
+  .chart-wrap canvas{background:transparent;}
+
+  .empty-state{
+    border:1px dashed var(--ink);
+    padding:40px 20px;
+    text-align:center;
+    color:var(--ink-soft);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:13px;
+  }
+
+  /* ---------- verdict stamp ---------- */
+  .stamp{
+    position:absolute;
+    top:14px;
+    right:16px;
+    width:92px;
+    height:92px;
+    border:2px solid currentColor;
+    border-radius:50%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding:8px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    font-weight:600;
+    letter-spacing:.03em;
+    text-transform:uppercase;
+    line-height:1.25;
+    transform:rotate(-9deg);
+    opacity:.94;
+    pointer-events:none;
+  }
+  .stamp::before{
+    content:'';
+    position:absolute;
+    inset:5px;
+    border:1px solid currentColor;
+    border-radius:50%;
+  }
+  .stamp.gain{color:var(--gain);}
+  .stamp.loss{color:var(--loss);}
+  .stamp.is-hidden{display:none;}
+  @media (max-width:520px){.stamp{width:70px;height:70px;font-size:8.5px;top:10px;right:10px;}}
+
+  /* ---------- refresh animation ---------- */
+  @keyframes riseIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+  .fade-in{animation:riseIn .4s ease both;}
+
+  /* ---------- ledger table ---------- */
+  .metrics-card{border:1px solid var(--ink);border-radius:3px;background:var(--paper);padding:0;box-shadow:3px 3px 0 rgba(28,34,48,0.06), 6px 6px 0 rgba(28,34,48,0.04);}
+  .metrics-card h2{
+    font-family:'Spectral',serif;
+    font-size:16px;
+    font-weight:600;
+    margin:0;
+    padding:14px 16px 0;
+  }
+  /* ---------- stats grid (replaces plain table) ---------- */
+  .stats-grid{display:grid;grid-template-columns:1fr 1fr;background:var(--rule);gap:1px;margin-top:8px;}
+  .stat-cell{background:var(--paper);padding:13px 16px;}
+  .stat-cell.headline{
+    grid-column:1 / -1;
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:8px;
+    padding:18px 16px;
+    background:var(--paper-deep);
+  }
+  .stat-label{
+    display:block;
+    font-size:10.5px;
+    font-family:'IBM Plex Mono',monospace;
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    color:var(--muted);
+    margin-bottom:4px;
+  }
+  .stat-value{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:15px;}
+  .stat-cell.headline .stat-label{margin-bottom:0;font-size:12px;}
+  .stat-cell.headline .stat-value{font-family:'Spectral',serif;font-size:clamp(26px,4vw,34px);font-weight:700;}
+  @media (max-width:480px){.stats-grid{grid-template-columns:1fr 1fr;}}
+  .gain{color:var(--gain);}
+  .loss{color:var(--loss);}
+
+  footer{
+    margin-top:36px;
+    padding-top:16px;
+    border-top:1px solid var(--rule);
+    font-size:11.5px;
+    color:var(--muted);
+    font-family:'IBM Plex Mono',monospace;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="masthead">
+    <div>
+      <p class="eyebrow">Paper trading desk · No real money</p>
+      <h1>Backtest Desk</h1>
+    </div>
+    <div class="ticker">SMA CROSSOVER — LONG / FLAT<br>strategy vs. buy &amp; hold</div>
+  </div>
+
+  <p class="intro">
+    Drop in a CSV of daily closes — or generate a synthetic price path — and see how a
+    <strong>moving-average crossover</strong> would have performed. Go long when the short
+    average crosses above the long average, exit to cash when it crosses back below. No fees,
+    no slippage, no shorting: this is a sketchpad for intuition, not a production trading system.
+  </p>
+
+  <div class="layout">
+
+    <!-- CONTROLS -->
+    <aside class="ledger-panel">
+      <p class="panel-title">01 — Data</p>
+
+      <div class="source-toggle">
+        <label id="lblSynthetic" class="active">
+          <input type="radio" name="source" value="synthetic" checked> Synthetic
+        </label>
+        <label id="lblCsv">
+          <input type="radio" name="source" value="csv"> Upload CSV
+        </label>
+      </div>
+
+      <div id="syntheticFields">
+        <div class="field-row">
+          <div class="field">
+            <label for="startPrice">Start price</label>
+            <input type="number" id="startPrice" value="100" min="1" step="1">
+          </div>
+          <div class="field">
+            <label for="numDays">Trading days</label>
+            <input type="number" id="numDays" value="252" min="40" max="2000" step="1">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="driftPct">Daily drift %</label>
+            <input type="number" id="driftPct" value="0.05" step="0.01">
+          </div>
+          <div class="field">
+            <label for="volPct">Daily volatility %</label>
+            <input type="number" id="volPct" value="1.5" min="0.1" step="0.1">
+          </div>
+        </div>
+        <p class="hint">A fresh random path is drawn each time you run the backtest.</p>
+      </div>
+
+      <div id="csvFields" style="display:none;">
+        <div class="field">
+          <label for="csvFile">CSV file</label>
+          <input type="file" id="csvFile" accept=".csv">
+          <p class="hint">Needs a <span class="mono">Date</span> column and a <span class="mono">Close</span> (or Price) column. Oldest row first works best.</p>
+        </div>
+        <p class="csv-error" id="csvError"></p>
+      </div>
+
+      <p class="panel-title">02 — Strategy</p>
+      <div class="field-row">
+        <div class="field">
+          <label for="shortW">Short SMA</label>
+          <input type="number" id="shortW" value="10" min="2" max="200" step="1">
+        </div>
+        <div class="field">
+          <label for="longW">Long SMA</label>
+          <input type="number" id="longW" value="30" min="3" max="400" step="1">
+        </div>
+      </div>
+      <div class="field">
+        <label for="initialCapital">Initial capital</label>
+        <input type="number" id="initialCapital" value="10000" min="100" step="100">
+      </div>
+
+      <button class="run-btn" id="runBtn">▸ Run backtest</button>
+      <p class="run-note">Stamps a fresh equity curve onto the ledger below.</p>
+    </aside>
+
+    <!-- DESK -->
+    <main class="desk">
+
+      <section class="chart-card">
+        <div class="card-head">
+          <h2>Price &amp; signals</h2>
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background:#1C2230;"></span>Price</span>
+            <span class="legend-item"><span class="swatch" style="background:#C97A2B;"></span>Short SMA</span>
+            <span class="legend-item"><span class="swatch" style="background:#8A8270;"></span>Long SMA</span>
+            <span class="legend-item"><span class="tri up"></span>Buy</span>
+            <span class="legend-item"><span class="tri down"></span>Sell</span>
+          </div>
+        </div>
+        <div class="chart-wrap" id="priceWrap"><canvas id="priceChart"></canvas></div>
+      </section>
+
+      <section class="chart-card">
+        <div class="card-head">
+          <h2>Equity curve</h2>
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background:#1F6F4A;"></span>Strategy</span>
+            <span class="legend-item"><span class="swatch dashed" style="color:#8A8270;"></span>Buy &amp; Hold</span>
+          </div>
+        </div>
+        <div class="chart-wrap" id="equityWrap">
+          <div class="stamp is-hidden" id="verdictStamp"></div>
+          <canvas id="equityChart"></canvas>
+        </div>
+      </section>
+
+      <section class="metrics-card">
+        <h2>Ledger</h2>
+        <div class="stats-grid" id="metricsBody"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <footer>
+    Built for World Product Day · Everyone Ships Now — paper-trading sketchpad, not investment advice.
+  </footer>
+</div>
+
+<script>
+/* ---------------- RNG + synthetic data ---------------- */
+function mulberry32(seed){
+  return function(){
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function randNormal(rng){
+  let u = 0, v = 0;
+  while (u === 0) u = rng();
+  while (v === 0) v = rng();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+function generateSynthetic(days, startPrice, driftPct, volPct){
+  const rng = mulberry32(Date.now() % 2147483647);
+  const drift = driftPct / 100;
+  const vol = volPct / 100;
+  const prices = [startPrice];
+  for (let i = 1; i < days; i++){
+    const ret = drift + vol * randNormal(rng);
+    prices.push(Math.max(0.01, prices[i - 1] * (1 + ret)));
+  }
+  const dates = [];
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  for (let i = 0; i < days; i++){
+    d.setDate(d.getDate() + 1);
+    dates.push(new Date(d));
+  }
+  return { dates, prices };
+}
+
+/* ---------------- CSV parsing ---------------- */
+function parseCSV(text){
+  const lines = text.trim().split(/\r?\n/).filter(l => l.trim().length);
+  if (lines.length < 5) throw new Error('Not enough rows in that file.');
+  const header = lines[0].split(',').map(h => h.trim().toLowerCase());
+  const dateIdx = header.findIndex(h => h.includes('date'));
+  const closeIdx = header.findIndex(h => h.includes('close') || h.includes('price'));
+  if (dateIdx === -1 || closeIdx === -1) throw new Error('Could not find a Date column and a Close/Price column.');
+  const rows = [];
+  for (let i = 1; i < lines.length; i++){
+    const cols = lines[i].split(',');
+    const rawDate = (cols[dateIdx] || '').trim();
+    const close = parseFloat(cols[closeIdx]);
+    if (rawDate && !isNaN(close)) rows.push({ rawDate, close, parsed: new Date(rawDate) });
+  }
+  if (rows.length < 5) throw new Error('Found fewer than 5 valid rows.');
+  const allParseable = rows.every(r => !isNaN(r.parsed.getTime()));
+  if (allParseable) rows.sort((a, b) => a.parsed - b.parsed);
+  return {
+    dates: rows.map((r, i) => allParseable ? r.parsed : new Date(2000, 0, i + 1)),
+    prices: rows.map(r => r.close)
+  };
+}
+
+/* ---------------- backtest engine ---------------- */
+function sma(values, window){
+  const out = new Array(values.length).fill(null);
+  let sum = 0;
+  for (let i = 0; i < values.length; i++){
+    sum += values[i];
+    if (i >= window) sum -= values[i - window];
+    if (i >= window - 1) out[i] = sum / window;
+  }
+  return out;
+}
+function runBacktest(prices, shortW, longW, initialCapital){
+  const smaShort = sma(prices, shortW);
+  const smaLong = sma(prices, longW);
+  let cash = initialCapital, shares = 0, inPosition = false, entryPrice = 0;
+  let prevShort = null, prevLong = null;
+  const equity = [], trades = [];
+  const buyMarkers = new Array(prices.length).fill(null);
+  const sellMarkers = new Array(prices.length).fill(null);
+
+  for (let i = 0; i < prices.length; i++){
+    const s = smaShort[i], l = smaLong[i];
+    if (s != null && l != null && prevShort != null && prevLong != null){
+      const crossUp = prevShort <= prevLong && s > l;
+      const crossDown = prevShort >= prevLong && s < l;
+      if (crossUp && !inPosition){
+        shares = cash / prices[i];
+        cash = 0;
+        inPosition = true;
+        entryPrice = prices[i];
+        buyMarkers[i] = prices[i];
+      } else if (crossDown && inPosition){
+        cash = shares * prices[i];
+        trades.push({ entryPrice, exitPrice: prices[i], pnlPct: (prices[i] - entryPrice) / entryPrice * 100 });
+        shares = 0;
+        inPosition = false;
+        sellMarkers[i] = prices[i];
+      }
+    }
+    if (s != null) prevShort = s;
+    if (l != null) prevLong = l;
+    equity.push(inPosition ? shares * prices[i] : cash);
+  }
+  return { smaShort, smaLong, equity, trades, buyMarkers, sellMarkers };
+}
+function buyHoldEquity(prices, initialCapital){
+  const shares = initialCapital / prices[0];
+  return prices.map(p => p * shares);
+}
+function maxDrawdownPct(equity){
+  let peak = -Infinity, maxDD = 0;
+  for (const v of equity){
+    if (v > peak) peak = v;
+    const dd = (peak - v) / peak;
+    if (dd > maxDD) maxDD = dd;
+  }
+  return maxDD * 100;
+}
+function sharpeRatio(equity){
+  const rets = [];
+  for (let i = 1; i < equity.length; i++) rets.push((equity[i] - equity[i - 1]) / equity[i - 1]);
+  const mean = rets.reduce((a, b) => a + b, 0) / rets.length;
+  const variance = rets.reduce((a, b) => a + (b - mean) ** 2, 0) / rets.length;
+  const std = Math.sqrt(variance);
+  return std === 0 ? 0 : (mean / std) * Math.sqrt(252);
+}
+
+/* ---------------- charts ---------------- */
+let priceChart, equityChart;
+const inkColor = '#1C2230', gainColor = '#1F6F4A', lossColor = '#B23A2E', accentColor = '#C97A2B', mutedColor = '#8A8270', gridColor = '#D9CFB8';
+
+function fmtDate(d){ return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+
+function baseScales(labels){
+  return {
+    x: { grid: { color: gridColor }, ticks: { color: mutedColor, font: { family: 'IBM Plex Mono', size: 10 }, maxTicksLimit: 9, autoSkip: true } },
+    y: { grid: { color: gridColor }, ticks: { color: mutedColor, font: { family: 'IBM Plex Mono', size: 10 } } }
+  };
+}
+
+function renderPriceChart(dates, prices, smaShort, smaLong, buyMarkers, sellMarkers, shortW, longW){
+  const labels = dates.map(fmtDate);
+  if (priceChart) priceChart.destroy();
+  priceChart = new Chart(document.getElementById('priceChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Price', data: prices, borderColor: inkColor, borderWidth: 1.5, pointRadius: 0, tension: 0.1 },
+        { label: 'SMA ' + shortW, data: smaShort, borderColor: accentColor, borderWidth: 1.5, pointRadius: 0, tension: 0.1 },
+        { label: 'SMA ' + longW, data: smaLong, borderColor: mutedColor, borderWidth: 1.5, pointRadius: 0, tension: 0.1 },
+        { label: 'Buy', data: buyMarkers, showLine: false, pointStyle: 'triangle', pointRadius: 7, pointRotation: 0, pointBackgroundColor: gainColor, pointBorderColor: gainColor },
+        { label: 'Sell', data: sellMarkers, showLine: false, pointStyle: 'triangle', pointRadius: 7, pointRotation: 180, pointBackgroundColor: lossColor, pointBorderColor: lossColor }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false } },
+      scales: baseScales(labels)
+    }
+  });
+}
+
+function renderEquityChart(dates, strategyEquity, holdEquity){
+  const labels = dates.map(fmtDate);
+  if (equityChart) equityChart.destroy();
+  equityChart = new Chart(document.getElementById('equityChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Strategy', data: strategyEquity, borderColor: gainColor, borderWidth: 2, pointRadius: 0, tension: 0.1 },
+        { label: 'Buy & Hold', data: holdEquity, borderColor: mutedColor, borderWidth: 2, borderDash: [4, 3], pointRadius: 0, tension: 0.1 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false } },
+      scales: baseScales(labels)
+    }
+  });
+}
+
+/* ---------------- metrics ledger ---------------- */
+function fmtMoney(v){ return '$' + v.toLocaleString('en-US', { maximumFractionDigits: 0 }); }
+function fmtPct(v){ return (v >= 0 ? '+' : '') + v.toFixed(2) + '%'; }
+
+function renderMetrics(initialCapital, strategyEquity, holdEquity, trades){
+  const finalStrategy = strategyEquity[strategyEquity.length - 1];
+  const finalHold = holdEquity[holdEquity.length - 1];
+  const strategyReturn = (finalStrategy / initialCapital - 1) * 100;
+  const holdReturn = (finalHold / initialCapital - 1) * 100;
+  const outperf = strategyReturn - holdReturn;
+  const dd = maxDrawdownPct(strategyEquity);
+  const sharpe = sharpeRatio(strategyEquity);
+  const wins = trades.filter(t => t.pnlPct > 0).length;
+  const winRate = trades.length ? (wins / trades.length * 100) : null;
+
+  const cells = [
+    { label: 'Final equity', value: fmtMoney(finalStrategy), cls: '' },
+    { label: 'Buy & hold return', value: fmtPct(holdReturn), cls: holdReturn >= 0 ? 'gain' : 'loss' },
+    { label: 'Max drawdown', value: '-' + dd.toFixed(2) + '%', cls: 'loss' },
+    { label: 'Sharpe (annualized)', value: sharpe.toFixed(2), cls: '' },
+    { label: 'Trades completed', value: String(trades.length), cls: '' },
+    { label: 'Win rate', value: winRate === null ? '—' : winRate.toFixed(0) + '%', cls: winRate === null ? '' : (winRate >= 50 ? 'gain' : 'loss') }
+  ];
+
+  const headline = `
+    <div class="stat-cell headline">
+      <div>
+        <span class="stat-label">Strategy return vs. ${fmtPct(holdReturn)} buy &amp; hold</span>
+        <span class="stat-value ${strategyReturn >= 0 ? 'gain' : 'loss'}">${fmtPct(strategyReturn)}</span>
+      </div>
+      <div style="text-align:right;">
+        <span class="stat-label">Outperformance</span>
+        <span class="stat-value ${outperf >= 0 ? 'gain' : 'loss'}" style="font-size:18px;">${fmtPct(outperf)}</span>
+      </div>
+    </div>`;
+
+  const rest = cells.map(c =>
+    `<div class="stat-cell"><span class="stat-label">${c.label}</span><span class="stat-value ${c.cls}">${c.value}</span></div>`
+  ).join('');
+
+  const grid = document.getElementById('metricsBody');
+  grid.innerHTML = headline + rest;
+  grid.classList.remove('fade-in'); void grid.offsetWidth; grid.classList.add('fade-in');
+
+  const stamp = document.getElementById('verdictStamp');
+  stamp.classList.remove('is-hidden', 'gain', 'loss');
+  stamp.classList.add(outperf >= 0 ? 'gain' : 'loss');
+  stamp.innerHTML = outperf >= 0
+    ? `Beats<br>buy &amp; hold<br>+${outperf.toFixed(1)}%`
+    : `Trails<br>buy &amp; hold<br>${outperf.toFixed(1)}%`;
+}
+
+/* ---------------- wiring ---------------- */
+let uploadedData = null;
+
+document.querySelectorAll('input[name=source]').forEach(r => {
+  r.addEventListener('change', () => {
+    const isCsv = r.value === 'csv' && r.checked;
+    document.getElementById('syntheticFields').style.display = r.value === 'synthetic' && r.checked ? 'block' : 'none';
+    document.getElementById('csvFields').style.display = r.value === 'csv' && r.checked ? 'block' : 'none';
+    document.getElementById('lblSynthetic').classList.toggle('active', r.value === 'synthetic' && r.checked);
+    document.getElementById('lblCsv').classList.toggle('active', r.value === 'csv' && r.checked);
+  });
+});
+
+document.getElementById('csvFile').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  const errEl = document.getElementById('csvError');
+  errEl.style.display = 'none';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      uploadedData = parseCSV(ev.target.result);
+      errEl.style.display = 'none';
+    } catch (err) {
+      uploadedData = null;
+      errEl.textContent = err.message;
+      errEl.style.display = 'block';
+    }
+  };
+  reader.readAsText(file);
+});
+
+function getDataSource(){
+  const source = document.querySelector('input[name=source]:checked').value;
+  if (source === 'csv'){
+    if (!uploadedData){
+      const errEl = document.getElementById('csvError');
+      errEl.textContent = 'Upload a CSV first.';
+      errEl.style.display = 'block';
+      return null;
+    }
+    return uploadedData;
+  }
+  const startPrice = parseFloat(document.getElementById('startPrice').value) || 100;
+  const numDays = Math.max(40, parseInt(document.getElementById('numDays').value) || 252);
+  const driftPct = parseFloat(document.getElementById('driftPct').value) || 0;
+  const volPct = Math.max(0.1, parseFloat(document.getElementById('volPct').value) || 1.5);
+  return generateSynthetic(numDays, startPrice, driftPct, volPct);
+}
+
+function execute(){
+  const data = getDataSource();
+  if (!data) return;
+  const { dates, prices } = data;
+
+  let shortW = Math.max(2, parseInt(document.getElementById('shortW').value) || 10);
+  let longW = Math.max(3, parseInt(document.getElementById('longW').value) || 30);
+  if (shortW >= longW) longW = shortW + 5;
+  const initialCapital = Math.max(100, parseFloat(document.getElementById('initialCapital').value) || 10000);
+
+  const bt = runBacktest(prices, shortW, longW, initialCapital);
+  const hold = buyHoldEquity(prices, initialCapital);
+
+  renderPriceChart(dates, prices, bt.smaShort, bt.smaLong, bt.buyMarkers, bt.sellMarkers, shortW, longW);
+  renderEquityChart(dates, bt.equity, hold);
+  renderMetrics(initialCapital, bt.equity, hold, bt.trades);
+
+  ['priceWrap', 'equityWrap'].forEach(id => {
+    const el = document.getElementById(id);
+    el.classList.remove('fade-in'); void el.offsetWidth; el.classList.add('fade-in');
+  });
+}
+
+document.getElementById('runBtn').addEventListener('click', execute);
+window.addEventListener('DOMContentLoaded', execute);
+</script>
+</body>
+</html>
